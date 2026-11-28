@@ -6,7 +6,7 @@ the update in or to rebuild these features on top of the new code.
 
 - **Fork:** `rickevans86/Meld`, branch `feat/local-folders`
 - **Upstream:** `FrancescoGrazioso/Meld`, branch `main`
-- **Last upstream commit this is based on:** `dba03d19caaade6d22383c5cbf7e7c59efb3cff9`
+- **Last upstream commit this is based on:** `c4ece2be95b6dcb61aeb0ca9dfb7f0c25a529056`
 
 > Keep this file up to date: every change to Wavelength should update the matching section below
 > and add a line to the change log at the end.
@@ -705,3 +705,4 @@ To see the exact diff at any time:
 - 2026-11-14: Merged Meld upstream 4c8da937 (automated Spotify GQL hash update in `docs/spotify-gql-hashes.json`).
 - 2026-11-15: Merged Meld upstream 13effd9c (automated Spotify GQL hash update in `docs/spotify-gql-hashes.json`).
 - 2026-11-22: Merged Meld upstream dba03d19 (six automated Spotify GQL hash updates in `docs/spotify-gql-hashes.json`).
+- 2026-11-29: Merged Meld upstream c4ece2be (eight automated Spotify GQL hash updates in `docs/spotify-gql-hashes.json`).
