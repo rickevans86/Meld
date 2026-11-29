@@ -348,3 +348,5 @@ DOWNLOAD-LOCAL-HOUSEKEEPING — Claude — implemented, PR open for CI (not merg
 
 PODCAST-AUTO-SEEK-MINI — Claude — released in 0.9.2.123 (PR #42, 08ec38bf [skip ci]; combined release d28fd7bf run 46310981225).
 DOWNLOAD-LOCAL-HOUSEKEEPING — Claude — released in 0.9.2.123 (PR #43, merge d28fd7bf, run 46310981225; APK verified vc 280123, same cert). Rebuild downloads setting + Local files prunes deleted files.
+
+SAF-REGRANT — Claude — implemented, PR open for CI (not merged/released). Fixes lost Storage Access Framework permissions after reinstall+restore (local:doc playback SecurityException; downloads not exporting). Adds LocalMusicFolders.hasAccess + re-grant UI in Local files settings and the Download folder setting. No schema change. See tasks/SAF-REGRANT.md.

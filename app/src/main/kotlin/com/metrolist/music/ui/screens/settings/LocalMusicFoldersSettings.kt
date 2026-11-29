@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.metrolist.music.LocalPlayerAwareWindowInsets
@@ -185,30 +186,48 @@ fun LocalMusicFoldersSettings(
         }
 
         items(choices.added.sorted(), key = { "added:$it" }) { tree ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            val hasAccess = LocalMusicFolders.hasAccess(context, tree)
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
             ) {
-                Icon(
-                    painter = painterResource(R.drawable.folder),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(16.dp))
-                Text(
-                    text = LocalMusicFolders.treeLabel(tree).ifEmpty { stringResource(R.string.local_files_storage_root) },
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                PlainIconButton(onClick = { viewModel.removeFolder(tree) }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        painter = painterResource(R.drawable.close),
-                        contentDescription = stringResource(R.string.music_folders_remove),
+                        painter = painterResource(R.drawable.folder),
+                        contentDescription = null,
+                        tint = if (hasAccess) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                     )
+                    Spacer(Modifier.width(16.dp))
+                    Text(
+                        text = LocalMusicFolders.treeLabel(tree).ifEmpty { stringResource(R.string.local_files_storage_root) },
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    PlainIconButton(onClick = { viewModel.removeFolder(tree) }) {
+                        Icon(
+                            painter = painterResource(R.drawable.close),
+                            contentDescription = stringResource(R.string.music_folders_remove),
+                        )
+                    }
+                }
+                if (!hasAccess) {
+                    Text(
+                        text = stringResource(R.string.music_folders_access_lost),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(start = 40.dp, top = 2.dp),
+                    )
+                    OutlinedButton(
+                        onClick = { folderPicker.launch(tree.toUri()) },
+                        modifier = Modifier.padding(start = 40.dp, top = 4.dp),
+                    ) {
+                        Icon(painter = painterResource(R.drawable.refresh), contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.music_folders_regrant))
+                    }
                 }
             }
         }
