@@ -11,3 +11,7 @@ Trade-off: because the compact card has only two slots next to play/pause, track
 Validation: no local Android SDK in Claude's workspace; relying on PR CI (build/lint/tests). Physical check: Android Auto mini player shows rewind/forward for a podcast episode; tapping seeks within the episode.
 
 Branch podcast-auto-seek-mini off main 7a13599d. PR for CI. Not merged/released — awaiting owner. AI: Claude. Issues disabled → temporary task ID.
+
+## Released — 0.9.2.123 (combined with DOWNLOAD-LOCAL-HOUSEKEEPING), Claude, 2026-11-30
+
+Owner authorized "Publish both" / "Build the release" as a single release. PR #42 merged to main as 08ec38bf with [skip ci] (no separate release); then PR #43 (download-local-housekeeping) merged as d28fd7bf after resolving changelog/.ai append conflicts, cutting one release that carries both. Signed release run 46310981225 (run number 123) succeeded, published v0.9.2.123. Verified public APK: com.rickevans86.wavelength, versionCode 280123, signing cert 9056f5a0…46f8 (unchanged). AI: Claude.

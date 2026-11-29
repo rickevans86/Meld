@@ -18,3 +18,7 @@ Owner saw folders/files in the Local files browser that no longer exist on disk 
 No schema/app-version/signing/dependency change. Validation: no local Android SDK in Claude's workspace; relying on PR CI (build/lint/tests). Physical check: after a restore, Rebuild downloads re-queues the missing songs; deleting an exported folder then refreshing Local files drops it.
 
 Branch download-local-housekeeping off main 7a13599d. PR for CI. Not merged/released — awaiting owner. AI: Claude. Issues disabled → temporary task ID.
+
+## Released — 0.9.2.123 (combined with PODCAST-AUTO-SEEK-MINI), Claude, 2026-11-30
+
+Owner authorized publication as a single combined release. PR #43 merged to main as d28fd7bf87... (merge commit d28fd7bf) on top of #42 (08ec38bf, [skip ci]). Signed release run 46310981225 (#123) succeeded, published v0.9.2.123. Verified public APK: com.rickevans86.wavelength, versionName 0.9.2.123, versionCode 280123 (previous 280121; 280122 skipped by #42's [skip ci] merge), signing cert 9056f5a0b0d6f4e2e44e2b1b75ece08ac761fa1dd6a3a8654e8c62cd47fb46f8 (unchanged). APK SHA-256 7df99a80ec297618bdb944d0728203ef8bc3e630d9581428d1657f08343bbc8b. No schema/version/signing/dependency change. Physical phone checks remain owner follow-ups: (a) Rebuild downloads after a restore re-queues missing songs; (b) deleting an exported folder then refreshing Local files drops it; (c) Android Auto mini player shows podcast rewind/forward. AI: Claude.
