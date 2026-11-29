@@ -154,6 +154,11 @@ constructor(
                     }
                     val name = cursor.getString(nameCol) ?: if (useRelativePath) "" else File(raw).name
                     val id = cursor.getLong(idCol)
+                    // The media index can keep a row after the file is deleted from disk by another app,
+                    // and such a stale row can still open a descriptor — so check the real file too, to
+                    // drop folders/files that no longer exist.
+                    val absolutePath = if (useRelativePath) "$storageRoot/$folder/$name" else raw
+                    if (name.isNotEmpty() && !File(absolutePath).exists()) continue
                     val uri = android.content.ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
                     if (!localAudioStillExists(context, uri)) continue
                     entries += IndexedAudio(id, folder, cursor.getInt(musicCol) != 0, name)

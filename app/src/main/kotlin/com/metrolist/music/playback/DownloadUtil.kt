@@ -518,6 +518,28 @@ constructor(
         runCatching { downloadManager.removeDownload(songId) }
     }
 
+    /**
+     * Wavelength: re-queue downloads the library records (dateDownload set) but that aren't actually in
+     * the download cache. A backup restores the records, not the downloaded files, so after a reinstall
+     * and restore the songs look downloaded but won't play offline; this rebuilds the missing ones.
+     * Returns how many were re-queued.
+     */
+    suspend fun rescanDownloads(): Int = withContext(Dispatchers.IO) {
+        val marked = database.songsMarkedForDownload()
+        var requeued = 0
+        for (song in marked) {
+            val state = downloads.value[song.id]?.state
+            if (state == Download.STATE_COMPLETED || state == Download.STATE_DOWNLOADING ||
+                state == Download.STATE_QUEUED || state == Download.STATE_RESTARTING
+            ) {
+                continue
+            }
+            download(song)
+            requeued++
+        }
+        requeued
+    }
+
     fun download(songId: String) {
         scope.launch {
             database.getSongByIdBlocking(songId)?.let { song ->
