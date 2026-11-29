@@ -1329,6 +1329,11 @@ interface DatabaseDao {
     @Query("UPDATE song SET isDownloaded = :downloaded, dateDownload = :date WHERE id = :songId")
     fun updateDownloadedInfo(songId: String, downloaded: Boolean, date: LocalDateTime?)
 
+    /** Wavelength: every song the library records as downloaded or queued, for rebuilding downloads. */
+    @Transaction
+    @Query("SELECT * FROM song WHERE dateDownload IS NOT NULL")
+    suspend fun songsMarkedForDownload(): List<Song>
+
     fun localSongs(
         sortType: SongSortType,
         descending: Boolean,

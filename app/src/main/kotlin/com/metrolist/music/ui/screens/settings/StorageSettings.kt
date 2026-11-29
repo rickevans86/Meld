@@ -473,6 +473,27 @@ fun StorageSettings(
                         onClick = { navController.navigate("settings/download_queue") },
                     ),
                     Material3SettingsItem(
+                        icon = painterResource(R.drawable.sync),
+                        title = { Text(stringResource(R.string.rebuild_downloads)) },
+                        description = { Text(stringResource(R.string.rebuild_downloads_desc)) },
+                        onClick = {
+                            downloadUtil?.let { util ->
+                                coroutineScope.launch {
+                                    val requeued = util.rescanDownloads()
+                                    Toast.makeText(
+                                        context,
+                                        if (requeued > 0) {
+                                            context.getString(R.string.rebuild_downloads_result, requeued)
+                                        } else {
+                                            context.getString(R.string.rebuild_downloads_none)
+                                        },
+                                        Toast.LENGTH_LONG,
+                                    ).show()
+                                }
+                            }
+                        },
+                    ),
+                    Material3SettingsItem(
                         icon = painterResource(R.drawable.storage),
                         title = { Text(stringResource(R.string.downloaded_songs)) },
                         description = {

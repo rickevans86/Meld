@@ -1365,6 +1365,10 @@
     <string name="pause_download_queue_desc">Pause the whole download queue; downloads stay queued and resume when you turn this off</string>
     <string name="manage_download_queue">Manage download queue</string>
     <string name="manage_download_queue_desc">See what\'s downloading and pause, resume or cancel individual items</string>
+    <string name="rebuild_downloads">Rebuild downloads</string>
+    <string name="rebuild_downloads_desc">Re-download songs your library lists as downloaded but that are missing from offline storage — e.g. after reinstalling and restoring a backup</string>
+    <string name="rebuild_downloads_result">Re-downloading %1$d songs</string>
+    <string name="rebuild_downloads_none">All downloads are already present</string>
     <string name="download_queue_empty">Nothing in the download queue</string>
     <string name="download_state_downloading">Downloading</string>
     <string name="download_state_queued">Queued</string>
