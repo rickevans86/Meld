@@ -48,6 +48,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import com.metrolist.music.localfiles.LocalMusicFolders
 import androidx.media3.exoplayer.offline.Download
 import androidx.navigation.NavController
 import coil3.SingletonImageLoader
@@ -529,15 +530,26 @@ fun StorageSettings(
                     icon = painterResource(R.drawable.folder),
                     title = { Text(stringResource(R.string.download_folder)) },
                     description = {
-                        Text(
-                            if (downloadFolder.isBlank()) {
-                                stringResource(R.string.download_folder_off)
-                            } else {
-                                downloadFolderLabel(context, downloadFolder)
+                        Column {
+                            Text(
+                                if (downloadFolder.isBlank()) {
+                                    stringResource(R.string.download_folder_off)
+                                } else {
+                                    downloadFolderLabel(context, downloadFolder)
+                                }
+                            )
+                            if (downloadFolder.isNotBlank() && !LocalMusicFolders.hasAccess(context, downloadFolder)) {
+                                Text(
+                                    text = stringResource(R.string.download_folder_access_lost),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
                             }
-                        )
+                        }
                     },
-                    onClick = { folderPicker.launch(null) },
+                    onClick = {
+                        folderPicker.launch(downloadFolder.takeIf { it.isNotBlank() }?.toUri())
+                    },
                 ),
                 if (downloadFolder.isNotBlank()) {
                     Material3SettingsItem(

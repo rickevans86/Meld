@@ -1281,6 +1281,9 @@
     <string name="music_folders_none">Your phone hasn\'t listed any folders with audio files yet.</string>
     <string name="music_folders_added_title">Folders your phone doesn\'t list</string>
     <string name="music_folders_added_desc">If a folder is missing above (for example one with a .nomedia file), add it here and Wavelength will read it directly.</string>
+    <string name="music_folders_access_lost">Access lost (e.g. after reinstalling) — re-grant to play these files</string>
+    <string name="music_folders_regrant">Re-grant access</string>
+    <string name="download_folder_access_lost">Access lost (e.g. after reinstalling) — tap to re-grant so downloads save here</string>
     <string name="music_folders_add">Add a folder</string>
     <string name="music_folders_remove">Remove folder</string>
     <string name="audiobooks_setup_title">Listen to audiobooks on your phone</string>

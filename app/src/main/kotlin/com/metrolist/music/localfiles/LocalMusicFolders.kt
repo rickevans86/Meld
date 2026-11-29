@@ -213,6 +213,16 @@ constructor(
         fun treeLabel(treeUri: String): String = runCatching {
             DocumentsContract.getTreeDocumentId(treeUri.toUri()).substringAfter(':', "")
         }.getOrDefault(treeUri)
+
+        /**
+         * Whether a persisted read permission is still held for a picked folder tree. These grants are
+         * tied to the install and are lost on reinstall, while the stored tree URI survives (e.g. via a
+         * backup restore), so a folder can be listed but no longer readable until the user re-grants it.
+         */
+        fun hasAccess(context: Context, treeUri: String): Boolean = runCatching {
+            val uri = treeUri.toUri()
+            context.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
+        }.getOrDefault(false)
     }
 }
 
