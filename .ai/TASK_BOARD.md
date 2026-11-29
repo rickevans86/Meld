@@ -343,4 +343,5 @@ DOWNLOAD-PLAYLIST-MGMT — Claude — released in 0.9.2.119 (PR #39, merge 3637d
 
 DOWNLOAD-PLAYLIST-MGMT (fix v2) — Claude — released in 0.9.2.120 (PR #40, merge 289a530b, run 45911330597; APK verified vc 280120, same cert). Source-tag grouping fixes shared-song over-listing; added Auto-download playlists section; tagged Liked/Spotify-liked downloads. Forward-looking (tag-based).
 
+PODCAST-AUTO-SEEK-MINI — Claude — implemented, PR open for CI (not merged/released). Podcast seek buttons now occupy the compact back/forward slots (Android Auto mini player + notification compact) instead of track prev/next; overflow fallback keeps them in the full player. One-file change. See tasks/PODCAST-AUTO-SEEK-MINI.md.
 DOWNLOAD-LOCAL-HOUSEKEEPING — Claude — implemented, PR open for CI (not merged/released). (1) Rebuild downloads button re-queues DB-marked downloads missing from the Media3 cache (restore-after-reinstall fix): new DAO songsMarkedForDownload() + DownloadUtil.rescanDownloads() + Storage/Download setting. (2) Local files browser now verifies real file existence so deleted folders/files drop off. No schema change. See tasks/DOWNLOAD-LOCAL-HOUSEKEEPING.md.

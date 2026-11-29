@@ -2008,16 +2008,21 @@ class MusicService :
         val set = buttonSet()
         val radioId = player.currentMediaItem?.mediaId?.takeIf { set == ButtonSet.LIVE_RADIO }
         val seek = podcastSeekButtonAmounts()
+        // Put the podcast seek buttons in the back/forward slots so they show on the compact surfaces
+        // (Android Auto's mini player and the notification's compact view) in place of the default
+        // track previous/next, with overflow as the fallback for the full player. If the legacy
+        // "repurpose next/previous" skip buttons are on, those take the slots first and seek falls to
+        // overflow — either way the compact controls seek within the episode rather than changing track.
         val seekButtons = if (seek == null) emptyList() else listOf(
             CommandButton.Builder(skipIcon(forward = false, seconds = seek.first))
                 .setDisplayName(getString(R.string.podcast_skip_back_by, seek.first))
                 .setSessionCommand(com.metrolist.music.constants.MediaSessionConstants.CommandSeekBack)
-                .setSlots(CommandButton.SLOT_OVERFLOW)
+                .setSlots(CommandButton.SLOT_BACK, CommandButton.SLOT_OVERFLOW)
                 .build(),
             CommandButton.Builder(skipIcon(forward = true, seconds = seek.second))
                 .setDisplayName(getString(R.string.podcast_skip_forward_by, seek.second))
                 .setSessionCommand(com.metrolist.music.constants.MediaSessionConstants.CommandSeekForward)
-                .setSlots(CommandButton.SLOT_OVERFLOW)
+                .setSlots(CommandButton.SLOT_FORWARD, CommandButton.SLOT_OVERFLOW)
                 .build(),
         )
         val skip = podcastSkipAmounts()
