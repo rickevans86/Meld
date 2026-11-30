@@ -78,8 +78,15 @@ class DownloadExporter(
      */
     suspend fun removeExport(songId: String) = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
+        val treeUri = folderUri()
         context.dataStore[copiesKey(songId)].orEmpty().forEach { raw ->
-            runCatching { DocumentsContract.deleteDocument(resolver, raw.toUri()) }
+            runCatching {
+                val uri = raw.toUri()
+                val deleteUri = treeUri?.let {
+                    DocumentsContract.buildDocumentUriUsingTree(it, DocumentsContract.getDocumentId(uri))
+                } ?: uri
+                DocumentsContract.deleteDocument(resolver, deleteUri)
+            }
         }
         context.dataStore.edit { prefs ->
             prefs.remove(copiesKey(songId))
