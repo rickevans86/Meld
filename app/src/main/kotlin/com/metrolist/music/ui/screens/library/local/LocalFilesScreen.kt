@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -29,13 +30,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -68,6 +73,7 @@ import com.metrolist.music.constants.SongSortDescendingKey
 import com.metrolist.music.constants.SongSortType
 import com.metrolist.music.constants.SongSortTypeKey
 import com.metrolist.music.constants.ThumbnailCornerRadius
+import com.metrolist.music.db.entities.Song
 import com.metrolist.music.extensions.toMediaItem
 import com.metrolist.music.playback.queues.ListQueue
 import com.metrolist.music.ui.component.DraggableScrollbar
@@ -122,6 +128,19 @@ fun LocalFilesScreen(
     }
 
     val lazyListState = rememberLazyListState()
+
+    // Deleting local files from the device: holds what to delete and its label for the confirm dialog
+    var deleteTargetSongs by remember { mutableStateOf<List<Song>?>(null) }
+    var deleteTargetLabel by remember { mutableStateOf("") }
+    val deleteLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            viewModel.confirmPendingDelete()
+        } else {
+            viewModel.cancelPendingDelete()
+        }
+    }
 
     val folders by viewModel.folders.collectAsState()
     var folderView by rememberPreference(LocalFilesFolderViewKey, false)
@@ -332,8 +351,10 @@ fun LocalFilesScreen(
                     ) { folder ->
                         val parent = folder.path.substringBeforeLast('/', "")
                         val count = pluralStringResource(R.plurals.n_local_file, folder.songs.size, folder.songs.size)
+                        val folderName = folderDisplayName(folder)
+                        var folderMenuExpanded by remember { mutableStateOf(false) }
                         ListItem(
-                            title = folderDisplayName(folder),
+                            title = folderName,
                             subtitle = if (parent.isEmpty()) count else "$count • $parent",
                             thumbnailContent = {
                                 Box(
@@ -351,11 +372,40 @@ fun LocalFilesScreen(
                                 }
                             },
                             trailingContent = {
-                                Icon(
-                                    painter = painterResource(R.drawable.navigate_next),
-                                    contentDescription = null,
-                                    modifier = Modifier.padding(end = 12.dp),
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box {
+                                        IconButton(onClick = { folderMenuExpanded = true }) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.more_vert),
+                                                contentDescription = null,
+                                            )
+                                        }
+                                        DropdownMenu(
+                                            expanded = folderMenuExpanded,
+                                            onDismissRequest = { folderMenuExpanded = false },
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.delete_folder_from_device)) },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        painter = painterResource(R.drawable.delete),
+                                                        contentDescription = null,
+                                                    )
+                                                },
+                                                onClick = {
+                                                    folderMenuExpanded = false
+                                                    deleteTargetLabel = folderName
+                                                    deleteTargetSongs = folder.songs
+                                                },
+                                            )
+                                        }
+                                    }
+                                    Icon(
+                                        painter = painterResource(R.drawable.navigate_next),
+                                        contentDescription = null,
+                                        modifier = Modifier.padding(end = 12.dp),
+                                    )
+                                }
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -381,6 +431,10 @@ fun LocalFilesScreen(
                                             SongMenu(
                                                 originalSong = song,
                                                 onDismiss = menuState::dismiss,
+                                                onDeleteFromDevice = {
+                                                    deleteTargetLabel = song.song.title
+                                                    deleteTargetSongs = listOf(song)
+                                                },
                                             )
                                         }
                                     },
@@ -434,6 +488,41 @@ fun LocalFilesScreen(
                 },
             )
         }
+    }
+
+    deleteTargetSongs?.let { targetSongs ->
+        AlertDialog(
+            onDismissRequest = { deleteTargetSongs = null },
+            title = { Text(stringResource(R.string.delete_from_device)) },
+            text = {
+                Text(
+                    pluralStringResource(
+                        R.plurals.delete_from_device_confirm,
+                        targetSongs.size,
+                        targetSongs.size,
+                        deleteTargetLabel,
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        deleteTargetSongs = null
+                        val sender = viewModel.deleteFromDevice(targetSongs)
+                        if (sender != null) {
+                            deleteLauncher.launch(IntentSenderRequest.Builder(sender).build())
+                        }
+                    },
+                ) {
+                    Text(stringResource(R.string.delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTargetSongs = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 }
 

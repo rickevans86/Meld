@@ -5,9 +5,12 @@
 
 package com.metrolist.music.viewmodels
 
+import android.content.ContentUris
 import android.content.Context
+import android.content.IntentSender
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.core.net.toUri
@@ -163,6 +166,63 @@ constructor(
                     android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
                 )
             }
+        }
+    }
+
+    /** Songs waiting on the user's consent to delete MediaStore files (Android 11+). */
+    private var pendingDeleteSongs: List<Song> = emptyList()
+
+    /**
+     * Deletes [songs]' files from the device. Picked-folder (SAF) files and, on Android 10 and
+     * below, MediaStore files are deleted straight away along with their database rows. On
+     * Android 11+ deleting MediaStore files needs the user's consent, so this returns an
+     * [IntentSender] to launch with StartIntentSenderForResult; call [confirmPendingDelete] once
+     * it comes back OK. Returns null when no consent is needed (deletion is already done).
+     */
+    fun deleteFromDevice(songs: List<Song>): IntentSender? {
+        val mediaUris = songs
+            .filterNot { it.id.startsWith(PICKED_PREFIX) }
+            .mapNotNull { it.id.removePrefix("local:").toLongOrNull() }
+            .map { ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, it) }
+
+        if (mediaUris.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            pendingDeleteSongs = songs
+            return MediaStore.createDeleteRequest(context.contentResolver, mediaUris).intentSender
+        }
+        performDelete(songs, deleteMediaStoreDirectly = true)
+        return null
+    }
+
+    /** Finish a deletion after the user granted the MediaStore delete request. */
+    fun confirmPendingDelete() {
+        val songs = pendingDeleteSongs
+        pendingDeleteSongs = emptyList()
+        // The system already removed the MediaStore files; just clear SAF docs and database rows.
+        performDelete(songs, deleteMediaStoreDirectly = false)
+    }
+
+    /** The user dismissed the system delete prompt. */
+    fun cancelPendingDelete() {
+        pendingDeleteSongs = emptyList()
+    }
+
+    private fun performDelete(songs: List<Song>, deleteMediaStoreDirectly: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            for (song in songs) {
+                when {
+                    song.id.startsWith(PICKED_PREFIX) ->
+                        song.song.localPath?.toUri()?.let { uri ->
+                            runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+                        }
+                    deleteMediaStoreDirectly ->
+                        song.id.removePrefix("local:").toLongOrNull()?.let { id ->
+                            val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
+                            runCatching { context.contentResolver.delete(uri, null, null) }
+                        }
+                }
+                runCatching { database.query { delete(song.song) } }
+            }
+            scanLocalFiles()
         }
     }
 

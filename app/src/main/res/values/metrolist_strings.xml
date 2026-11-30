@@ -912,6 +912,9 @@
     <string name="upload_unsupported_format">Unsupported format. Supported formats: MP3, M4A, WMA, FLAC, OGG</string>
     <string name="delete_uploaded_song">Delete uploaded song</string>
     <string name="delete_uploaded_song_confirm">Are you sure you want to delete this uploaded song? This action cannot be undone</string>
+    <!-- Wavelength: delete local files/folders from the device -->
+    <string name="delete_from_device">Delete from device</string>
+    <string name="delete_folder_from_device">Delete folder from device</string>
     <string name="delete_uploaded_song_success">Uploaded song deleted</string>
     <string name="delete_uploaded_song_failed">Failed to delete uploaded song</string>
     <string name="delete_uploaded_songs">Delete uploaded songs</string>
@@ -1327,6 +1330,10 @@
     <plurals name="n_local_file">
         <item quantity="one">%d file</item>
         <item quantity="other">%d files</item>
+    </plurals>
+    <plurals name="delete_from_device_confirm">
+        <item quantity="one">Delete \"%2$s\" from this device? This can\'t be undone.</item>
+        <item quantity="other">Delete %1$d files from \"%2$s\" on this device? This can\'t be undone.</item>
     </plurals>
     <string name="discord_information_warning">Wavelength uses Discord\'s public OAuth2 and Gateway APIs to share what you\'re listening to. Authorization happens through a local browser session that closes itself after capturing the code — nothing is sent to third-party servers. Your token is stored on this device in encrypted preferences and is never shared. Wavelength connects directly to wss://gateway.discord.gg to publish your activity, and only requests the minimum scope required (sdk.social_layer_presence).</string>
     <!-- Wavelength: side menu, News tab, internet radio, Navidrome / Subsonic -->
