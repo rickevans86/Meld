@@ -247,11 +247,20 @@ class DownloadManagementViewModel @Inject constructor(
         viewModelScope.launch { item.memberIds.forEach(downloadUtil::resumeDownload) }
 
     fun cancelPlaylist(item: PlaylistDownload) =
-        viewModelScope.launch { item.memberIds.forEach(downloadUtil::cancelDownload) }
+        viewModelScope.launch { removeMembers(item) }
 
     /** Delete every downloaded file for the playlist (frees space; keeps the playlist). */
     fun removePlaylistDownload(item: PlaylistDownload) =
-        viewModelScope.launch { item.memberIds.forEach(downloadUtil::cancelDownload) }
+        viewModelScope.launch { removeMembers(item) }
+
+    /** Cancel each song, delete its exported copy, then drop any now-empty playlist folder. */
+    private suspend fun removeMembers(item: PlaylistDownload) {
+        item.memberIds.forEach { id ->
+            downloadUtil.cancelDownload(id)
+            downloadUtil.exporter.removeExport(id)
+        }
+        downloadUtil.exporter.pruneEmptyFolders()
+    }
 
     /** Re-queue every song in the playlist to download again. */
     fun redownloadPlaylist(item: PlaylistDownload) =
