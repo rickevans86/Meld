@@ -107,7 +107,7 @@ class PlaylistAutoDownload(context: Context, params: WorkerParameters) : Corouti
                         access.syncUtils().syncLikedSongsSuspend()
                         for (song in database.likedSongs(com.metrolist.music.constants.SongSortType.CREATE_DATE, true).first()) {
                             if (!active(id)) break
-                            queue(song.toMediaMetadata(), "YouTube - Liked songs", id, id)
+                            queue(song.toMediaMetadata(), LIKED_EXPORT_FOLDER, id, id)
                         }
                     }
                     id.startsWith(YOUTUBE_PREFIX) -> {
@@ -169,6 +169,13 @@ class PlaylistAutoDownload(context: Context, params: WorkerParameters) : Corouti
 
         /** Id used for Liked songs (not a playlist in the database). */
         const val LIKED_ID = "liked"
+
+        /**
+         * Export folder for Liked songs. Must match the name the playlist's own menu produces
+         * ("YouTube - " + its YouTube name, "Liked Music") so every download path writes into the
+         * same folder instead of creating a duplicate.
+         */
+        const val LIKED_EXPORT_FOLDER = "YouTube - Liked Music"
         const val YOUTUBE_PREFIX = "youtube:"
         const val SPOTIFY_PREFIX = "spotify:"
 
