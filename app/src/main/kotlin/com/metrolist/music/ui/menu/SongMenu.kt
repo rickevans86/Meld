@@ -117,6 +117,7 @@ fun SongMenu(
     onDismiss: () -> Unit,
     isFromCache: Boolean = false,
     spotifyId: String? = null,
+    onDeleteFromDevice: (() -> Unit)? = null,
 ) {
     val navController = LocalNavController.current
     val context = LocalContext.current
@@ -977,6 +978,24 @@ fun SongMenu(
                                     },
                                     onClick = {
                                         showDeleteUploadedDialog = true
+                                    },
+                                ),
+                            )
+                        }
+                        // Delete a local file from the device (Local files screen)
+                        onDeleteFromDevice?.let { delete ->
+                            add(
+                                Material3MenuItemData(
+                                    title = { Text(text = stringResource(R.string.delete_from_device)) },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.delete),
+                                            contentDescription = null,
+                                        )
+                                    },
+                                    onClick = {
+                                        onDismiss()
+                                        delete()
                                     },
                                 ),
                             )
