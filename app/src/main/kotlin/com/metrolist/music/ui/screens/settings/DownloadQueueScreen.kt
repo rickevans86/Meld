@@ -99,6 +99,26 @@ fun DownloadQueueScreen(
         }
     }
 
+    var showCancelAllDialog by remember { mutableStateOf(false) }
+    if (showCancelAllDialog) {
+        AlertDialog(
+            onDismissRequest = { showCancelAllDialog = false },
+            title = { Text(stringResource(R.string.cancel_all)) },
+            text = { Text(stringResource(R.string.cancel_all_downloads_confirm, queue.size)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    queue.forEach { downloadUtil.cancelDownload(it.request.id) }
+                    showCancelAllDialog = false
+                }) { Text(stringResource(R.string.cancel_all)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCancelAllDialog = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
+    }
+
     var removeTarget by remember { mutableStateOf<DownloadManagementViewModel.PlaylistDownload?>(null) }
     removeTarget?.let { target ->
         AlertDialog(
@@ -205,13 +225,14 @@ fun DownloadQueueScreen(
                 }
 
                 if (queue.isNotEmpty()) {
-                    // Only label the song queue when playlist sections are also present.
-                    if (downloadingPlaylists.isNotEmpty() || downloadedPlaylists.isNotEmpty() ||
-                        autoDownloadPlaylists.isNotEmpty()
-                    ) {
-                        item(key = "header_songs") {
-                            SectionHeader(stringResource(R.string.individual_songs))
-                        }
+                    item(key = "header_songs") {
+                        // Only label the song queue when playlist sections are also present.
+                        val showLabel = downloadingPlaylists.isNotEmpty() || downloadedPlaylists.isNotEmpty() ||
+                            autoDownloadPlaylists.isNotEmpty()
+                        SongQueueHeader(
+                            title = if (showLabel) stringResource(R.string.individual_songs) else null,
+                            onCancelAll = { showCancelAllDialog = true },
+                        )
                     }
                     items(items = queue, key = { it.request.id }) { download ->
                         DownloadQueueRow(
@@ -242,6 +263,30 @@ private fun SectionHeader(text: String) {
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
     )
+}
+
+/** Header for the individual-songs queue, with an optional label and a "Cancel all" action. */
+@Composable
+private fun SongQueueHeader(title: String?, onCancelAll: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 16.dp, bottom = 4.dp),
+    ) {
+        if (title != null) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            Box(Modifier.weight(1f))
+        }
+        TextButton(onClick = onCancelAll) {
+            Text(stringResource(R.string.cancel_all))
+        }
+    }
 }
 
 @Composable
