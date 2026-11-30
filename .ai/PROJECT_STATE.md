@@ -416,3 +416,14 @@ DOWNLOAD-PLAYLIST-MGMT fix v3 (PR #41, merge 13682c61, run 45920915650). Downloa
 ## Release 0.9.2.123 — 2026-11-30, Claude (combined)
 
 Two changes shipped together. PODCAST-AUTO-SEEK-MINI (PR #42, 08ec38bf [skip ci]): podcast rewind/forward now occupy the compact back/forward slots (Android Auto mini player + notification compact view) instead of track prev/next, with overflow fallback for the full player. DOWNLOAD-LOCAL-HOUSEKEEPING (PR #43, merge d28fd7bf): new Rebuild downloads setting (re-queues DB-marked downloads missing from the Media3 cache — restore-after-reinstall fix, via DAO songsMarkedForDownload + DownloadUtil.rescanDownloads), and LocalMusicFolders.refreshIndex now verifies files exist on disk so deleted folders/files drop from the Local files browser. Single signed release run 46310981225 (#123). APK verified: com.rickevans86.wavelength, version code 280123, same cert. No schema change. Latest baseline.
+
+## Release 0.9.2.124 — 2026-11-30, Claude (combined, four features)
+
+Four PRs merged into one signed release (local merge of four branches → single push → run 46344605814). APK verified: com.rickevans86.wavelength, versionCode 280124 (prev 280123; 280122 skipped earlier), same cert 9056f5a0…46f8. No Room schema change.
+
+- DOWNLOAD-QUEUE-CANCEL-ALL (PR #45, merge via combined e3733fdc). Manage download queue → Individual songs section gains a **Cancel all** action with a confirmation dialog, cancelling every queued/downloading/paused song at once (downloaded songs untouched). DownloadQueueScreen.kt + two strings.
+- LIKED-EXPORT-FOLDER (PR #46). Liked-songs downloads used two folder names (YouTube - Liked Music from the playlist menu vs hard-coded YouTube - Liked songs in auto-download/auto-playlist), making a duplicate folder. Unified via shared PlaylistAutoDownload.LIKED_EXPORT_FOLDER = "YouTube - Liked Music" (owner-chosen). PlaylistAutoDownload.kt + AutoPlaylistScreen.kt.
+- DOWNLOAD-EXPORT-HYGIENE (PR #47). (1) Songs with no playlist now export to a single **Songs** folder (was "No Playlist"/root). (2) removePlaylistDownload/cancelPlaylist now delete the **exported** files too (new DownloadExporter.removeExport) and prune empty folders (pruneEmptyFolders) — previously only the cache copy was removed, leaving folders behind. PlaylistExportTest updated for Songs behaviour. Existing on-disk folders aren't removed retroactively.
+- LOCAL-FILES-DELETE (PR #48). Local files screen can delete from device: folder-row overflow "Delete folder from device" + song-menu "Delete from device", with confirmation. SAF via DocumentsContract.deleteDocument; MediaStore via createDeleteRequest (API30+ consent) / direct delete; DB rows cleared + rescan. LocalFilesScreen.kt, SongMenu.kt (new optional onDeleteFromDevice), LocalFilesViewModel.kt + strings.
+
+Latest baseline.
