@@ -149,21 +149,39 @@ class PlaylistExportTest {
         cache.applyContentMetadataMutations(id, length)
     }
 
-    @Test fun `unassigned music goes to No Playlist and an explicit playlist still wins`() = runBlocking {
+    @Test fun `unassigned music goes to the Songs folder and an explicit playlist still wins`() = runBlocking {
         saveTrack("unassigned", "Alone")
         exporter.request("unassigned", null)
         assertTrue(exporter.export("unassigned"))
-        assertArrayEquals(bytes, File(provider.root, "No Playlist/Alone.m4a").readBytes())
+        assertArrayEquals(bytes, File(provider.root, "Songs/Alone.m4a").readBytes())
         exporter.request("unassigned", "Chosen")
         assertTrue(exporter.export("unassigned"))
         assertArrayEquals(bytes, File(provider.root, "Chosen/Alone.m4a").readBytes())
     }
 
-    @Test fun `unscoped music with playlist membership keeps root rather than inventing a playlist`() = runBlocking {
+    @Test fun `unscoped music goes to the Songs folder`() = runBlocking {
         exporter.request("song", null)
         assertTrue(exporter.export("song"))
-        assertTrue(File(provider.root, "Shared song.m4a").exists())
-        assertFalse(File(provider.root, "No Playlist").exists())
+        assertArrayEquals(bytes, File(provider.root, "Songs/Shared song.m4a").readBytes())
+        assertFalse(File(provider.root, "Shared song.m4a").exists())
+    }
+
+    @Test fun `removeExport deletes the exported copy and prune removes the empty folder`() = runBlocking {
+        exporter.request("song", "A")
+        assertTrue(exporter.export("song"))
+        assertTrue(File(provider.root, "A/Shared song.m4a").exists())
+        exporter.removeExport("song")
+        assertFalse(File(provider.root, "A/Shared song.m4a").exists())
+        assertTrue(File(provider.root, "A").exists())
+        exporter.pruneEmptyFolders()
+        assertFalse(File(provider.root, "A").exists())
+    }
+
+    @Test fun `prune keeps folders that still hold files`() = runBlocking {
+        exporter.request("song", "A")
+        assertTrue(exporter.export("song"))
+        exporter.pruneEmptyFolders()
+        assertTrue(File(provider.root, "A/Shared song.m4a").exists())
     }
 
     @Test fun `feed podcast download remains cached and is excluded from music exports`() = runBlocking {
