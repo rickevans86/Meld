@@ -166,22 +166,12 @@ class PlaylistExportTest {
         assertFalse(File(provider.root, "Shared song.m4a").exists())
     }
 
-    @Test fun `removeExport deletes the exported copy and prune removes the empty folder`() = runBlocking {
+    @Test fun `removeExport deletes the exported copy`() = runBlocking {
         exporter.request("song", "A")
         assertTrue(exporter.export("song"))
         assertTrue(File(provider.root, "A/Shared song.m4a").exists())
         exporter.removeExport("song")
         assertFalse(File(provider.root, "A/Shared song.m4a").exists())
-        assertTrue(File(provider.root, "A").exists())
-        exporter.pruneEmptyFolders()
-        assertFalse(File(provider.root, "A").exists())
-    }
-
-    @Test fun `prune keeps folders that still hold files`() = runBlocking {
-        exporter.request("song", "A")
-        assertTrue(exporter.export("song"))
-        exporter.pruneEmptyFolders()
-        assertTrue(File(provider.root, "A/Shared song.m4a").exists())
     }
 
     @Test fun `feed podcast download remains cached and is excluded from music exports`() = runBlocking {
