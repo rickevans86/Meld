@@ -1379,6 +1379,8 @@
     <string name="cancel_download">Cancel</string>
     <string name="pause_all_downloads">Pause all</string>
     <string name="resume_all_downloads">Resume all</string>
+    <string name="cancel_all">Cancel all</string>
+    <string name="cancel_all_downloads_confirm">Cancel all %1$d queued songs? Downloaded songs are not affected.</string>
     <string name="downloading_playlists">Downloading playlists</string>
     <string name="downloaded_playlists">Downloaded playlists</string>
     <string name="individual_songs">Individual songs</string>
