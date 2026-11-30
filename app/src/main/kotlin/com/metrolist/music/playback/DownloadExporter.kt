@@ -54,8 +54,8 @@ class DownloadExporter(
             context.dataStore.edit { it[targetsKey(songId)] = emptySet() }
             return
         }
-        val destination = folder?.let { sanitizeFileName(it, "Playlist") }
-            ?: if (database.playlistFoldersForSong(songId).isEmpty()) "No Playlist" else ""
+        // Songs downloaded on their own (no playlist folder given) go into one "Songs" folder.
+        val destination = folder?.let { sanitizeFileName(it, "Playlist") } ?: SONGS_FOLDER
         context.dataStore.edit { prefs ->
             val key = targetsKey(songId)
             prefs[key] = prefs[key].orEmpty() + destination
@@ -71,6 +71,63 @@ class DownloadExporter(
 
     private fun sourceKey(songId: String) = stringPreferencesKey("downloadSource:$songId")
     private fun sourceNameKey(sourceId: String) = stringPreferencesKey("downloadSourceName:$sourceId")
+
+    /**
+     * Deletes this song's exported audio files from the chosen folder and drops the records of them,
+     * so removing a download also removes the copy it wrote into the user's Music folder.
+     */
+    suspend fun removeExport(songId: String) = withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
+        context.dataStore[copiesKey(songId)].orEmpty().forEach { raw ->
+            runCatching { DocumentsContract.deleteDocument(resolver, raw.toUri()) }
+        }
+        context.dataStore.edit { prefs ->
+            prefs.remove(copiesKey(songId))
+            prefs.remove(targetsKey(songId))
+            prefs.remove(sourceKey(songId))
+        }
+    }
+
+    /** Removes now-empty playlist subfolders from the export folder (e.g. after a playlist is removed). */
+    suspend fun pruneEmptyFolders() = withContext(Dispatchers.IO) {
+        val treeUri = folderUri() ?: return@withContext
+        val resolver = context.contentResolver
+        val rootId = DocumentsContract.getTreeDocumentId(treeUri)
+        val subfolderIds = runCatching {
+            resolver.query(
+                DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, rootId),
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE,
+                ),
+                null, null, null,
+            )?.use { cursor ->
+                val ids = mutableListOf<String>()
+                while (cursor.moveToNext()) {
+                    val id = cursor.getString(0) ?: continue
+                    if (cursor.getString(1).orEmpty() == DocumentsContract.Document.MIME_TYPE_DIR) ids += id
+                }
+                ids
+            }
+        }.getOrNull().orEmpty()
+        for (dirId in subfolderIds) {
+            val empty = runCatching {
+                resolver.query(
+                    DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, dirId),
+                    arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID),
+                    null, null, null,
+                )?.use { !it.moveToNext() }
+            }.getOrNull() ?: false
+            if (empty) {
+                runCatching {
+                    DocumentsContract.deleteDocument(
+                        resolver,
+                        DocumentsContract.buildDocumentUriUsingTree(treeUri, dirId),
+                    )
+                }
+            }
+        }
+    }
 
     suspend fun export(songId: String): Boolean = withContext(Dispatchers.IO) {
         val treeUri = folderUri() ?: return@withContext false
@@ -268,6 +325,8 @@ class DownloadExporter(
 
     private companion object {
         const val TAG = "DownloadExporter"
+        /** Folder for songs downloaded on their own, without a playlist. */
+        const val SONGS_FOLDER = "Songs"
     }
 }
 
