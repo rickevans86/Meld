@@ -427,3 +427,7 @@ Four PRs merged into one signed release (local merge of four branches → single
 - LOCAL-FILES-DELETE (PR #48). Local files screen can delete from device: folder-row overflow "Delete folder from device" + song-menu "Delete from device", with confirmation. SAF via DocumentsContract.deleteDocument; MediaStore via createDeleteRequest (API30+ consent) / direct delete; DB rows cleared + rescan. LocalFilesScreen.kt, SongMenu.kt (new optional onDeleteFromDevice), LocalFilesViewModel.kt + strings.
 
 Latest baseline.
+
+## Release 0.9.2.125 — 2026-12-03, Claude
+
+PODCAST-SEEK-MINI-SLOTS (PR #49, merge f9774062, run 46890626845). Podcast dedicated seek (rewind/forward) buttons now appear on the compact surfaces (Android Auto mini player + notification compact), matching audiobooks. Root cause: podcast episodes play in a queue so previous/next were available and held the compact SLOT_BACK/SLOT_FORWARD; the seek buttons listed SLOT_OVERFLOW as a fallback and so dropped to overflow. Audiobooks (single item, no prev/next) already showed seek in those slots. Fix: podcast seek buttons claim SLOT_BACK/SLOT_FORWARD with no overflow fallback (like the audiobook skip buttons), overriding prev/next on compact; overflow fallback kept only when the legacy repurpose-next/previous skip buttons are on (they then occupy the slots). One-file change (MusicService.updateNotification). APK verified: com.rickevans86.wavelength, versionCode 280125 (prev 280124), same cert 9056f5a0…46f8. No schema change. Latest baseline.
