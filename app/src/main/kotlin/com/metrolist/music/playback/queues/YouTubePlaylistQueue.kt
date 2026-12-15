@@ -45,6 +45,8 @@ class YouTubePlaylistQueue(
         }
     }
 
+    internal val savedContinuation: String? get() = continuation
+
     override fun hasNextPage(): Boolean = continuation != null
 
     override suspend fun nextPage(): List<MediaItem> {
