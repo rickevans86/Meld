@@ -317,6 +317,9 @@ class MusicService :
     @Inject
     lateinit var database: MusicDatabase
 
+    @Inject lateinit var autoContinueHistory: AutoContinueHistory
+    @Inject lateinit var continueNews: com.metrolist.music.podcasts.NewsBriefing
+
     @Inject
     lateinit var lyricsHelper: LyricsHelper
 
@@ -1277,6 +1280,12 @@ class MusicService :
         scope.launch {
             audiobookRepository.progress.drop(1).collect {
                 mediaSession?.notifyChildrenChanged(AutoLibraryExtras.AUDIOBOOKS, Int.MAX_VALUE, null)
+                mediaSession?.notifyChildrenChanged(AutoLibraryExtras.CONTINUE, Int.MAX_VALUE, null)
+            }
+        }
+        scope.launch {
+            com.metrolist.music.podcasts.PlayedEpisodes.played.drop(1).collect {
+                mediaSession?.notifyChildrenChanged(AutoLibraryExtras.CONTINUE, Int.MAX_VALUE, null)
             }
         }
         scope.launch {
@@ -1518,9 +1527,15 @@ class MusicService :
                         val restoredQueue = queue.toQueue()
                         scope.launch {
                             playerInitialized.first { it }
+                            val previous = withContext(Dispatchers.IO) {
+                                autoContinueHistory.sessions().filter { saved ->
+                                    saved.queue.title == queue.title && saved.queue.items.map { it.id } == queue.items.map { it.id }
+                                }.maxByOrNull { it.at }
+                            }
+                            val resumed = previous?.copy(queue = queue)?.resumeItems(emptyMap())
                             if (isActive) {
                                 playQueue(
-                                    queue = restoredQueue,
+                                    queue = resumed?.let { ListQueue(queue.title, it.mediaItems, it.startIndex, it.startPositionMs) } ?: restoredQueue,
                                     playWhenReady = false,
                                     restoringQueue = true,
                                 )
@@ -1593,6 +1608,7 @@ class MusicService :
                 if (cachedPersistentQueue) {
                     saveQueueToDisk()
                 }
+                if (player.isPlaying) saveAutoContinueSession()
                 val currentMetadata = player.currentMediaItem?.metadata
                 if (currentMetadata != null && currentMetadata.remembersPosition() && player.isPlaying && player.currentPosition > 0) {
                     previousEpisodePosition = player.currentPosition
@@ -3509,6 +3525,10 @@ class MusicService :
         player: Player,
         events: Player.Events,
     ) {
+        if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
+                Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_POSITION_DISCONTINUITY)) {
+            saveAutoContinueSession(refresh = true)
+        }
         if (events.containsAny(
                 Player.EVENT_PLAYBACK_STATE_CHANGED,
                 Player.EVENT_PLAY_WHEN_READY_CHANGED,
@@ -5657,6 +5677,52 @@ class MusicService :
         }.onFailure {
             Timber.tag(TAG).e(it, "Failed to save player state")
             reportException(it)
+        }
+    }
+
+    private var continueHeardId: String? = null
+    private var continueHeardQueue: Queue? = null
+
+    private fun saveAutoContinueSession(refresh: Boolean = false) {
+        val item = player.currentMediaItem?.metadata ?: return
+        if (player.isPlaying) {
+            continueHeardId = item.id
+            continueHeardQueue = currentQueue
+        }
+        if (continueHeardId != item.id || continueHeardQueue !== currentQueue) return // Preparing a queue is not listening to it.
+        val snapshot = buildQueueSnapshot()?.queue?.let { queue ->
+            val title = player.currentMediaItem?.mediaMetadata?.extras?.getString(AutoContinueHistory.TITLE_EXTRA)
+            queue.copy(title = title ?: queue.title)
+        } ?: return
+        val at = System.currentTimeMillis()
+        val spotify = currentQueue is com.metrolist.music.playback.queues.SpotifyPagedQueue ||
+            currentQueue is com.metrolist.music.playback.queues.SpotifyQueue
+        val youtubeQueue = currentQueue as? com.metrolist.music.playback.queues.YouTubePlaylistQueue
+        val playlistId = youtubeQueue?.playlistId?.removePrefix("VL")
+        val playlistContinuation = youtubeQueue?.savedContinuation
+        val podcast = item.id in podcastBufferIds || playlistId != null && playlistId in
+            dataStore.get(com.metrolist.music.constants.PodcastPlaylistsKey, "").split('\n').map { it.removePrefix("yt:").substringBefore('\t').removePrefix("VL") }
+        val restoredCategory = player.currentMediaItem?.mediaMetadata?.extras
+            ?.getString(AutoContinueHistory.CATEGORY_EXTRA)?.let { value -> ContinueCategory.entries.firstOrNull { it.name == value } }
+        val ended = player.playbackState == Player.STATE_ENDED && !currentQueue.hasNextPage()
+        scope.launch(Dispatchers.IO + SilentHandler) {
+            val isNews = item.isEpisode && continueNews.sortedEnabledSources().any { source -> item.artists.any { it.name == source.name } }
+            val membership = if (!podcastMembershipLoaded && com.metrolist.music.constants.isYouTubeMediaId(item.id)) {
+                podcastBufferMembership.excludedIds().first()
+            } else podcastBufferIds
+            val category = continueCategory(item, spotify || restoredCategory == ContinueCategory.SPOTIFY,
+                podcast || item.id in membership || restoredCategory == ContinueCategory.PODCASTS,
+                isNews || restoredCategory == ContinueCategory.NEWS)
+            val youtubePlaylist = youtubeQueue?.playlistId?.takeIf {
+                com.metrolist.music.constants.isYouTubeMediaId(item.id) &&
+                    category in setOf(ContinueCategory.YOUTUBE, ContinueCategory.PODCASTS)
+            }
+            val changed = autoContinueHistory.record(ContinueSession(category, snapshot, at,
+                finished = ended && category != ContinueCategory.RADIO,
+                youtubePlaylistId = youtubePlaylist, continuation = playlistContinuation.takeIf { youtubePlaylist != null }))
+            if (changed || refresh) withContext(Dispatchers.Main) {
+                mediaSession?.notifyChildrenChanged(AutoLibraryExtras.CONTINUE, Int.MAX_VALUE, null)
+            }
         }
     }
 

@@ -385,6 +385,16 @@ constructor(
 
     fun downloadedBooks(): List<AbsBook> = downloadedIds().mapNotNull(::downloadedBook)
 
+    /** Last known progress, including streamed books, without requiring the server. */
+    suspend fun savedProgress(itemId: String): AbsProgress? = withContext(Dispatchers.IO) {
+        localReady.await()
+        localPositions[itemId]?.let { saved ->
+            AbsProgress(itemId, saved.currentTimeSec, saved.durationSec,
+                if (saved.durationSec > 0) saved.currentTimeSec / saved.durationSec else 0.0,
+                saved.finished, saved.updatedAt)
+        }
+    }
+
     suspend fun localProgress(): List<AbsProgress> = withContext(Dispatchers.IO) {
         localReady.await()
         downloadedBooks().mapNotNull { book ->

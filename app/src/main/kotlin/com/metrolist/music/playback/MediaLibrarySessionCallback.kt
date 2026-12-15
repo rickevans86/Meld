@@ -822,8 +822,16 @@ constructor(
             } ?: return@future defaultResult
 
             // Voice: radio stations, podcasts, the news, audiobooks and Navidrome before YouTube
-            if (!voiceQuery.isNullOrBlank()) autoExtras.voicePlay(voiceQuery)?.let { return@future it }
-            autoExtras.playback(path)?.let { return@future it }
+            val spoken = if (!voiceQuery.isNullOrBlank()) autoExtras.voicePlay(voiceQuery) else null
+            (spoken ?: autoExtras.playback(path))?.let { result ->
+                withContext(Dispatchers.Main) {
+                    val title = result.mediaItems.getOrNull(result.startIndex)?.mediaMetadata?.extras
+                        ?.getString(AutoContinueHistory.TITLE_EXTRA)
+                    // These resolved lists must not inherit pagination/context from the previous source.
+                    service.adoptQueue(continuedQueue(result), title, result.mediaItems.size)
+                }
+                return@future result
+            }
 
             when (path.firstOrNull()) {
                 MusicService.SONG -> {

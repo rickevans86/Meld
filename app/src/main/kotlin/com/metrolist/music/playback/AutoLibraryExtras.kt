@@ -58,6 +58,7 @@ constructor(
     private val subsonic: com.metrolist.music.subsonic.SubsonicRepository,
     private val mediaServer: com.metrolist.music.mediaserver.MediaServerRepository,
     private val autoAudiobooks: AutoAudiobookLibrary,
+    private val continueHistory: AutoContinueHistory,
 ) {
     fun isBrowsable(mediaId: String): Boolean =
         autoAudiobooks.isBrowsable(mediaId) ||
@@ -139,8 +140,8 @@ constructor(
             val songs = poolArtistSongs(parentId.substringAfter('/'))
             if (songs.isEmpty()) emptyList() else listOf(shuffleItem(parentId)) + songs.map { it.toAutoItem(parentId) }
         }
-        parentId == CONTINUE -> continueListening().mapIndexed { index, entry ->
-            playable("$CONTINUE/$index", entry.title, entry.subtitle, entry.artwork)
+        parentId == CONTINUE -> continueListening().map { entry ->
+            playable("$CONTINUE/${entry.category.name}", entry.title, entry.subtitle, entry.artwork)
         }
         parentId == NEW_EPISODES -> newEpisodes(refresh = true).mapIndexed { index, item ->
             playable(
@@ -217,8 +218,7 @@ constructor(
         }
         NEWS -> playNews(path)
         CONTINUE -> {
-            val entries = continueCache.ifEmpty { continueListening() }
-            path.getOrNull(1)?.toIntOrNull()?.let(entries::getOrNull)?.play?.invoke()
+            continueListening().firstOrNull { it.category.name == path.getOrNull(1) }?.play?.invoke()
         }
         LIB_ALBUM -> playList(poolAlbumSongs(path.getOrNull(1).orEmpty()), path.getOrNull(2))
         LIB_ARTIST -> playList(poolArtistSongs(path.getOrNull(1).orEmpty()), path.getOrNull(2))
@@ -361,6 +361,7 @@ constructor(
     private class ContinueEntry(
         /** Used to remove it from Continue listening in the app: "ep:<song>", "book:<id>@<time>", "abs:<id>". */
         val key: String,
+        val category: ContinueCategory,
         val title: String,
         val subtitle: String?,
         val artwork: Uri?,
@@ -368,57 +369,99 @@ constructor(
         val play: suspend () -> MediaItemsWithStartPosition?,
     )
 
-    @Volatile
-    private var continueCache: List<ContinueEntry> = emptyList()
-
-    /** Half-finished podcast episodes and audiobooks, most recent first. */
     /** Downloaded podcast episodes, newest download first. */
     private suspend fun downloadedEpisodes(): List<Song> =
         database.downloadedPodcastEpisodes(com.metrolist.music.constants.SongSortType.CREATE_DATE, true).first()
 
     private suspend fun continueListening(): List<ContinueEntry> {
         com.metrolist.music.podcasts.PlayedEpisodes.init(context)
-        val entries = mutableListOf<ContinueEntry>()
+        val sessions = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { continueHistory.sessions() }
+        val recorded = sessions.mapTo(HashSet()) { it.category }
+        val entries = sessions.mapNotNull { sessionEntry(it) }.toMutableList()
+        // Upgrade fallback: show just one existing episode/book until that category is played again.
+        val newsNames = news.sortedEnabledSources().mapTo(HashSet()) { it.name }
         database.inProgressEpisodes().filterNot { com.metrolist.music.podcasts.PlayedEpisodes.isPlayed(it.id) }
-            .forEachIndexed { index, song ->
-                entries += ContinueEntry(
-                    key = "ep:${song.id}",
-                    title = song.song.title,
-                    subtitle = song.song.albumName ?: song.artists.firstOrNull()?.name,
-                    artwork = song.song.thumbnailUrl?.toUri(),
-                    // Already newest first; keep that order among episodes
-                    at = Long.MAX_VALUE / 2 - index,
-                    play = { MediaItemsWithStartPosition(listOf(song.toMediaItem()), 0, C.TIME_UNSET) },
-                )
+            .groupBy { song -> if (song.artists.any { it.name in newsNames }) ContinueCategory.NEWS else ContinueCategory.PODCASTS }
+            .filterKeys { it !in recorded }.forEach { (category, songs) ->
+                val song = songs.first()
+                entries += ContinueEntry("ep:${song.id}", category, song.song.title,
+                    context.getString(if (category == ContinueCategory.NEWS) R.string.news_briefing else R.string.filter_podcasts),
+                    song.song.thumbnailUrl?.toUri(), 0,
+                    { MediaItemsWithStartPosition(listOf(song.toMediaItem()), 0, C.TIME_UNSET) })
             }
-        audiobooks.books.value.forEach { book ->
-            val progress = audiobooks.progress.value[book.id] ?: return@forEach
-            if (progress.finished) return@forEach
-            entries += ContinueEntry(
-                // Includes the progress time, so a removed book comes back once it's listened to again
-                key = "book:${book.id}@${progress.updatedAt}",
-                title = book.title,
-                subtitle = book.author,
-                artwork = book.coverUri?.toUri(),
-                at = progress.updatedAt,
-                play = { playAudiobook(listOf(AUDIOBOOKS, "device", book.id)) },
-            )
+        if (ContinueCategory.AUDIOBOOKS !in recorded) {
+            val candidates = mutableListOf<ContinueEntry>()
+            val latest = audiobooks.progress.value.maxByOrNull { it.value.updatedAt }
+            latest?.takeIf { !it.value.finished }?.let { (id, progress) ->
+                audiobooks.books.value.firstOrNull { it.id == id }?.let { book ->
+                    candidates += ContinueEntry("book:$id@${progress.updatedAt}", ContinueCategory.AUDIOBOOKS,
+                        book.title, book.author, book.coverUri?.toUri(), progress.updatedAt,
+                        { playAudiobook(listOf(AUDIOBOOKS, "device", id)) })
+                }
+            }
+            withTimeoutOrNull(NETWORK_TIMEOUT_MS) { runCatching { audiobookshelf.inProgress() }.getOrNull() }
+                .orEmpty().firstOrNull()?.let { book ->
+                    val progress = audiobookshelf.savedProgress(book.id)
+                    if (progress?.isComplete() != true) candidates += ContinueEntry("abs:${book.id}", ContinueCategory.AUDIOBOOKS,
+                        book.title, book.author, audiobookshelf.coverUrl(book.id)?.toUri(), progress?.lastUpdate ?: 0,
+                        { playAudiobook(listOf(AUDIOBOOKS, "abs", book.id)) })
+                }
+            candidates.maxByOrNull { it.at }?.let(entries::add)
         }
-        withTimeoutOrNull(NETWORK_TIMEOUT_MS) { runCatching { audiobookshelf.inProgress() }.getOrNull() }.orEmpty()
-            .forEach { book ->
-                entries += ContinueEntry(
-                    key = "abs:${book.id}",
-                    title = book.title,
-                    subtitle = book.author,
-                    artwork = audiobookshelf.coverUrl(book.id)?.toUri(),
-                    at = 0,
-                    play = { playAudiobook(listOf(AUDIOBOOKS, "abs", book.id)) },
-                )
-            }
-        // Episodes are ordered by when they were last played; books by their own progress time.
-        // Items removed in the app (Settings → Android Auto → Continue listening) are left out.
         val hidden = context.dataStore.data.first()[ContinueHiddenKey].orEmpty()
-        return entries.filterNot { it.key in hidden }.sortedByDescending { it.at }.also { continueCache = it }
+        return entries.filterNot { it.key in hidden }.sortedByDescending { it.at }
+    }
+
+    private suspend fun sessionEntry(session: ContinueSession): ContinueEntry? {
+        val item = session.item ?: return null
+        if (session.finished) return null
+        var title = session.queue.title?.takeIf { it.isNotBlank() } ?: item.title
+        var artwork = item.thumbnailUrl?.toUri()
+        val play: suspend () -> MediaItemsWithStartPosition?
+        if (session.category == ContinueCategory.AUDIOBOOKS) {
+            if (com.metrolist.music.constants.isAbsTrackId(item.id)) {
+                val id = item.id.removePrefix(com.metrolist.music.constants.ABS_TRACK_ID_PREFIX).substringBeforeLast(':')
+                title = database.getSongById(item.id)?.song?.albumName?.takeIf { it.isNotBlank() } ?: title
+                if (audiobookshelf.savedProgress(id)?.isComplete() == true) return null
+                if (context.dataStore.data.first()[com.metrolist.music.constants.OfflineModeKey] != true) {
+                    withTimeoutOrNull(NETWORK_TIMEOUT_MS) { runCatching { audiobookshelf.progress(id) } }
+                }
+                if (audiobookshelf.savedProgress(id)?.isComplete() == true) return null
+                play = { playAudiobook(listOf(AUDIOBOOKS, "abs", id)) }
+            } else {
+                val book = audiobooks.bookForChapter(item.id) ?: return null
+                if (audiobooks.progress.value[book.id]?.finished == true) return null
+                title = book.title
+                artwork = book.coverUri?.toUri()
+                play = { playAudiobook(listOf(AUDIOBOOKS, "device", book.id)) }
+            }
+        } else {
+            if (session.category in setOf(ContinueCategory.PODCASTS, ContinueCategory.NEWS) &&
+                com.metrolist.music.podcasts.PlayedEpisodes.isPlayed(item.id)) return null
+            if (session.category == ContinueCategory.RADIO) title = item.title
+            play = { resumeSession(session) }
+        }
+        val source = when (session.category) {
+            ContinueCategory.YOUTUBE -> "YouTube"
+            ContinueCategory.SPOTIFY -> "Spotify"
+            ContinueCategory.PODCASTS -> context.getString(R.string.filter_podcasts)
+            ContinueCategory.NEWS -> context.getString(R.string.news_briefing)
+            ContinueCategory.AUDIOBOOKS -> context.getString(R.string.filter_audiobooks)
+            ContinueCategory.RADIO -> context.getString(R.string.radio_tab)
+            ContinueCategory.NAVIDROME -> context.getString(R.string.subsonic_tab)
+            ContinueCategory.MEDIA_SERVER -> context.getString(R.string.media_server_tab)
+            ContinueCategory.LOCAL_FILES -> context.getString(R.string.local_files)
+        }
+        val resume: suspend () -> MediaItemsWithStartPosition? = {
+            play()?.let { result -> session.copy(queue = session.queue.copy(title = title)).annotate(result) }
+        }
+        return ContinueEntry(session.key, session.category, title, source, artwork, session.at, resume)
+    }
+
+    private suspend fun resumeSession(session: ContinueSession): MediaItemsWithStartPosition? {
+        val queue = session.queue
+        val byId = queue.items.chunked(400).flatMap { batch -> database.getSongsByIds(batch.map { it.id }) }.associateBy { it.id }
+        return session.resumeItems(byId)
     }
 
     /** What Android Auto's Continue listening shows, for the list in the app's settings. */
